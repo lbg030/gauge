@@ -19,8 +19,8 @@
 - **브라우저 불필요** — 공식 CLI(Claude Code · Codex · agy)가 로그인한 계정으로 직접 읽습니다.
 - **토큰 소모 없음** — 사용량 조회 API만 부르고, 모델은 호출하지 않습니다.
 - **자동 로그인 갱신** — Claude · ChatGPT 로그인이 만료되기 전에 알아서 갱신합니다.
-- **소비 속도 경고** — 시간보다 조금이라도 빨리 쓰고 있으면 서비스 이름 옆에 `5시간 +7%p`, `주간 +31%p`처럼 바로 보여 줍니다. 10%p 미만은 흰색, 10%p부터 주황, 20%p부터 빨강입니다. 카드 크기는 그대로이고, 마우스를 올리면 이 속도로 언제 다 쓰는지까지 보입니다.
-- **자체 상단 바** — Windows 기본 제목 표시줄 대신 Gauge가 그린 상단 바를 씁니다. 빈 곳을 끌어 옮기고, 좌우 가장자리로 너비를 바꾸며, 아래쪽 가는 선이 다음 자동 갱신까지 남은 시간을 보여 줍니다.
+- **소비 속도 경고** — 시간보다 조금이라도 빨리 쓰고 있으면 카드를 펼치지 않아도 서비스 이름 옆에 `5시간 +7%p`처럼 바로 보입니다. 카드 크기는 그대로입니다.
+- **깔끔한 창** — Windows 기본 제목 표시줄 대신 Gauge가 직접 그린 상단 바를 쓰고, 창 높이는 내용에 맞춰 저절로 바뀝니다.
 - **가볍게** — 실행 파일 하나(8 MB), 설치·서버·API 키 없음.
 
 ## 빠른 시작
@@ -31,7 +31,7 @@
    |---|---|---|
    | Claude | [Claude Code](https://docs.claude.com/en/docs/claude-code) (구독 계정) | `claude` 실행 후 `/login` |
    | ChatGPT | [Codex CLI](https://github.com/openai/codex) (ChatGPT 계정) | `codex login` |
-   | Gemini | Antigravity CLI `agy` | `agy login` |
+   | Gemini · Agy Claude/GPT | Antigravity CLI `agy` | `agy login` |
 
    > 하나만 있어도 됩니다. 없는 서비스는 설정에서 끄면 됩니다.
 
@@ -50,13 +50,19 @@
 | 굵은 막대 / 얇은 막대 | 5시간 한도 / 주간 한도 |
 | 색 | 🟢 50% 이상 · 🟠 20% 이상 · 🔴 20% 미만 |
 | 막대 위 가는 눈금 | 시간이 흐른 만큼 썼다면 있어야 할 위치 |
-| 사선 무늬 + 이름 옆 `+N%p` | 시간보다 N%p 빨리 쓰고 있음 |
+| 사선 무늬 | 눈금보다 많이 쓴 만큼 (시간보다 빨리 쓰는 중) |
+| 이름 옆 `5시간 +7%p` | 그 기간을 시간보다 7%p 빨리 쓰는 중. ⚪ 10%p 미만 · 🟠 10%p 이상 · 🔴 20%p 이상. 마우스를 올리면 이 속도로 언제 다 쓰는지 표시 |
+| `Agy Claude/GPT` | Antigravity에서 쓰는 Claude·GPT 모델 한도 (Gemini와 별도) |
 | 카드 클릭 | 한도별 상세와 초기화 시각 |
 | `조회 대기` | 서비스가 잦은 조회를 막음 — 정해진 시각에 자동 재시도 |
 
+**상단 바** 왼쪽부터 `N초 전`(누르면 새로고침) · `남음/사용` 전환 · 항상 위 · 미니 보기 · 설정 · 최소화 · 종료. 아래쪽의 가는 초록 선은 다음 자동 갱신까지 남은 시간입니다.
+
+**창 다루기** 상단 바의 빈 곳을 끌어 옮기고, 좌우 가장자리를 끌어 너비를 바꿉니다 (최소 265px, 높이는 자동). 미니 보기에서는 줄을 끌어 옮기고, 마우스를 올리면 버튼이 나타납니다. 위치와 크기는 다음 실행 때도 유지됩니다.
+
 **단축키** `R` 새로고침 · `U` 남음/사용 · `T` 항상 위 · `M` 미니 보기
 
-**설정** (오른쪽 위 ⚙) 서비스 켜고 끄기 · 갱신 주기(기본 2분) · 언어 · `agy.exe` 경로 · Windows 시작 시 실행
+**설정** (상단 바의 설정 버튼) 서비스 켜고 끄기 · 갱신 주기(기본 2분) · 언어 · `agy.exe` 경로 · Windows 시작 시 실행
 
 ## 작동 방식
 
@@ -64,7 +70,7 @@
 |---|---|---|
 | Claude | `~/.claude/.credentials.json` → Anthropic 사용량 API | `claude mcp list`를 숨김 실행해 Claude Code가 갱신 |
 | ChatGPT | `~/.codex/auth.json` → ChatGPT 사용량 API | Codex와 같은 방식·같은 잠금 파일로 직접 갱신 |
-| Gemini | `agy usage --json` (agy의 `/usage`와 같은 값) | agy가 실행될 때마다 스스로 갱신 |
+| Gemini · Agy Claude/GPT | `agy usage --json` (agy의 `/usage`와 같은 값) | agy가 실행될 때마다 스스로 갱신 |
 
 - 로그인 토큰은 해당 서비스에 보내는 요청에만 쓰이며, 기록·출력·외부 전송하지 않습니다.
 - 위 API는 공개·안정 API가 아니므로 서비스 쪽 변경으로 동작이 바뀔 수 있습니다.
@@ -90,8 +96,10 @@
 Go 1.24 이상, Windows 10/11.
 
 ```powershell
-go build -trimpath -ldflags "-H windowsgui -s -w" -o gauge.exe .
+go build -trimpath -ldflags "-H windowsgui -s -w -X main.version=1.1.0" -o gauge.exe .
 ```
+
+`-X main.version=…`은 상단 바 새로고침 버튼의 도움말에 보이는 버전입니다 (빼면 `dev`).
 
 아이콘은 `rsrc_windows_amd64.syso`에 들어 있어 자동으로 포함됩니다. 바꾸려면 `tools/icongen/main.go`를 고친 뒤 `go run ./tools/icongen`.
 
