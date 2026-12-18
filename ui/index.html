@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Gauge</title>
+<style>
+:root {
+  /* Core 7-token dark instrument palette */
+  --bg: #0E1115;
+  --panel: #161A20;
+  --ink: #EDF1F5;
+  --muted: #8C97A6;
+  --ok: #4CC38A;
+  --warn: #E3A842;
+  --low: #E86F5E;
+
+  /* Derived structural tokens */
+  --panel-hover: #1B2028;
+  --well: #0B0E12;
+  --line: rgba(237, 241, 245, 0.09);
+  --line-strong: rgba(237, 241, 245, 0.16);
+  --track: rgba(237, 241, 245, 0.08);
+  --tick: rgba(237, 241, 245, 0.09);
+  --focus: var(--ink);
+
+  /* Windows built-in font stacks */
+  --num: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --text: "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", sans-serif;
+  --mono: "Cascadia Mono", "Consolas", monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 12px/1.35 var(--text);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow-x: hidden;
+}
+
+#app {
+  padding: 2px 10px 10px;
+}
+
+/* Focus visibility */
+:focus:not(:focus-visible) { outline: none; }
+:focus-visible {
+  outline: 1.5px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* Header */
+header {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 32px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-right: auto;
+  font: 600 13px/1 var(--num);
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+
+.brand .emblem {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  display: block;
+}
+
+.brand .bname {
+  flex: 0 0 auto;
+}
+
+.brand small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 10.5px/1 var(--text);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mode toggle pill */
+.seg {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  margin-right: 2px;
+  padding: 1px;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 19px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: 500 10.5px/1 var(--text);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.seg button::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.65;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.seg button:hover {
+  color: var(--ink);
+  background: rgba(237, 241, 245, 0.05);
+}
+
+.seg button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--panel);
+}
+
+.seg button[aria-pressed="true"]::before {
+  background: var(--ok);
+  opacity: 1;
+}
+
+/* Header icon buttons */
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.icon svg {
+  width: 13.5px;
+  height: 13.5px;
+  display: block;
+}
+
+.icon:hover {
+  color: var(--ink);
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+.icon[aria-pressed="true"],
+body.settings #btnSettings {
+  color: var(--ok);
+  background: rgba(76, 195, 138, 0.11);
+  border-color: rgba(76, 195, 138, 0.28);
+}
+
+#btnRefresh.spin svg,
+#btnRefresh.spinning svg,
+#btnRefresh[aria-busy="true"] svg,
+.icon.spin svg {
+  animation: spin 0.75s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Provider card list */
+#list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.prov {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 6px 10px 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  appearance: none;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+/* Recessed left status slit */
+.prov::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--muted);
+  opacity: 0.22;
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+
+.prov[data-lv="ok"]::before   { background: var(--ok);   opacity: 0.38; }
+.prov[data-lv="warn"]::before { background: var(--warn); opacity: 0.92; }
+.prov[data-lv="low"]::before  { background: var(--low);  opacity: 0.95; }
+
+.prov:hover {
+  background: var(--panel-hover);
+  border-color: var(--line-strong);
+}
+
+.prov:hover::before {
+  opacity: 0.95;
+}
+
+.prov.err-state {
+  border-color: rgba(232, 111, 94, 0.28);
+}
+
+/* Dim stale/failed data while keeping error instructions crisp */
+.prov.dim > .row,
+.prov.dim > .bars,
+.prov.dim > .sub {
+  opacity: 0.68;
+}
+
+/* Card top row */
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* CSS-only geometric identity marks */
+.mark {
+  position: relative;
+  align-self: center;
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  margin-right: 1px;
+  color: rgba(237, 241, 245, 0.48);
+  transition: color 120ms ease;
+}
+
+.prov:hover .mark {
+  color: rgba(237, 241, 245, 0.78);
+}
+
+.prov.err-state .mark {
+  color: var(--low);
+}
+
+/* Claude: hollow rounded square + center pin */
+.mark.svc-claude {
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+}
+.mark.svc-claude::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 0.5px;
+  background: currentColor;
+}
+
+/* ChatGPT / Codex: concentric aperture ring */
+.mark.svc-chatgpt {
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.mark.svc-chatgpt::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Gemini: rotated 45deg hollow diamond reticle */
+.mark.svc-gemini {
+  width: 7px;
+  height: 7px;
+  margin: 0 2px 0 1px;
+  border: 1.5px solid currentColor;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+/* Antigravity: paired dual-channel vertical bars */
+.mark.svc-antigravity::before,
+.mark.svc-antigravity::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 2.5px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.mark.svc-antigravity::before { left: 1px; }
+.mark.svc-antigravity::after  { right: 1px; opacity: 0.55; }
+
+/* Default fallback mark */
+.mark.svc-default {
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 13px/1.2 var(--text);
+  color: var(--ink);
+}
+
+.plan {
+  flex: 0 0 auto;
+  font: 400 11px/1.2 var(--text);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.chip {
+  flex: 0 0 auto;
+  align-self: center;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(232, 111, 94, 0.42);
+  background: rgba(232, 111, 94, 0.12);
+  color: var(--low);
+  font: 500 10px/1.25 var(--text);
+  white-space: nowrap;
+}
+
+.chip.is-wait {
+  border-color: rgba(227, 168, 66, 0.42);
+  background: rgba(227, 168, 66, 0.12);
+  color: var(--warn);
+}
+
+.chip.is-stale {
+  border-color: var(--line-strong);
+  background: rgba(237, 241, 245, 0.05);
+  color: var(--muted);
+}
+
+.num {
+  margin-left: auto;
+  flex: 0 0 auto;
+  padding-left: 4px;
+  font: 600 22px/1 var(--num);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.num sup {
+  font: 500 10.5px/1 var(--num);
+  vertical-align: baseline;
+  margin-left: 1px;
+  opacity: 0.72;
+}
+
+.chev {
+  align-self: center;
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-1px) rotate(45deg);
+  opacity: 0.35;
+  transition: transform 140ms ease, opacity 120ms ease;
+}
+
+.prov:hover .chev,
+.prov[aria-expanded="true"] .chev {
+  opacity: 0.85;
+}
+
+.prov[aria-expanded="true"] .chev {
+  transform: translateY(1.5px) rotate(-135deg);
+}
+
+/* Status color utilities */
+.lv-ok   { color: var(--ok); }
+.lv-warn { color: var(--warn); }
+.lv-low  { color: var(--low); }
+.lv-none { color: var(--muted); }
+
+/* Dual-track meter group */
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.bar {
+  position: relative;
+  height: 6px;
+  width: 100%;
+  border-radius: 3px;
+  background-color: var(--well);
+  /* Subtle 25% / 50% / 75% calibration scale notches on the empty channel */
+  background-image: linear-gradient(
+    90deg,
+    transparent calc(25% - 0.5px), var(--tick) calc(25% - 0.5px), var(--tick) calc(25% + 0.5px), transparent calc(25% + 0.5px),
+    transparent calc(50% - 0.5px), var(--tick) calc(50% - 0.5px), var(--tick) calc(50% + 0.5px), transparent calc(50% + 0.5px),
+    transparent calc(75% - 0.5px), var(--tick) calc(75% - 0.5px), var(--tick) calc(75% + 0.5px), transparent calc(75% + 0.5px)
+  );
+  box-shadow: inset 0 0 0 1px var(--track);
+  overflow: hidden;
+}
+
+.bar.secondary {
+  height: 3px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(237, 241, 245, 0.05);
+}
+
+.bar.detail {
+  height: 4px;
+  border-radius: 2px;
+}
+
+.bar > i {
+  position: relative;
+  z-index: 1;
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--muted);
+  transition: width 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.bar.lv-ok > i   { background: var(--ok); }
+.bar.lv-warn > i { background: var(--warn); }
+.bar.lv-low > i  { background: var(--low); }
+
+.bar.secondary > i {
+  opacity: 0.84;
+}
+
+/* Loading indeterminate sweep */
+.bar.is-loading > i {
+  width: 34% !important;
+  opacity: 0.45;
+  animation: sweep 1.15s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  0%   { transform: translateX(-110%); }
+  100% { transform: translateX(310%); }
+}
+
+/* Pace visualization: hatched burn-ahead band + reference hairline */
+.pace-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Left mode: band sits over empty track showing ahead-of-schedule deficit */
+.pace-band.in-left {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(227, 168, 66, 0.34) 0 2px,
+    rgba(227, 168, 66, 0.06) 2px 5px
+  );
+}
+
+.bar.lv-low .pace-band.in-left {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(232, 111, 94, 0.40) 0 2px,
+    rgba(232, 111, 94, 0.08) 2px 5px
+  );
+}
+
+/* Used mode: band overlays the filled bar showing overshoot past steady pace */
+.pace-band.in-used {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(14, 17, 21, 0.42) 0 2px,
+    transparent 2px 5px
+  );
+}
+
+.pace {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 1.5px;
+  transform: translateX(-50%);
+  background: rgba(237, 241, 245, 0.45);
+  box-shadow: 0 0 0 0.5px rgba(14, 17, 21, 0.65);
+  pointer-events: none;
+}
+
+.bar.secondary .pace {
+  background: rgba(237, 241, 245, 0.32);
+  box-shadow: none;
+}
+
+.pace.fast {
+  width: 2px;
+  background: var(--warn);
+}
+
+.bar.lv-low .pace.fast {
+  background: var(--low);
+}
+
+/* Telemetry bottom row */
+.sub {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font: 400 11px/1.25 var(--text);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sub.compact-sub {
+  display: none;
+}
+
+.sub .meta {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.sub .cd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sub .sep {
+  opacity: 0.45;
+  flex: 0 0 auto;
+}
+
+.sub .fast {
+  flex: 0 0 auto;
+  color: var(--warn);
+  font-weight: 500;
+}
+
+.prov[data-lv="low"] .sub .fast {
+  color: var(--low);
+}
+
+.sub .wk {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.sub .wk b {
+  margin-left: 2px;
+  font: 600 11.5px/1 var(--num);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Error block */
+.err {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(232, 111, 94, 0.2);
+  font: 400 11px/1.35 var(--text);
+  color: var(--low);
+}
+
+.err .emsg {
+  display: block;
+  font-weight: 500;
+}
+
+.err .hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.err code {
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--well);
+  color: var(--ink);
+  font: 400 10.5px/1.3 var(--mono);
+}
+
+/* Expanded detail drawer */
+.more {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mrow {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mhead {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font: 400 11px/1.2 var(--text);
+}
+
+.mlabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.mpace {
+  flex: 0 0 auto;
+  font: 500 10px/1.2 var(--text);
+  color: var(--warn);
+}
+
+.mval {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font: 600 12px/1 var(--num);
+  font-variant-numeric: tabular-nums;
+}
+
+.when {
+  font: 400 10.5px/1.25 var(--text);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.src {
+  padding-top: 4px;
+  border-top: 1px dashed var(--line);
+  font: 400 10px/1.25 var(--text);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Compact / mini mode (~220px wide, one line per service) */
+body.compact #app {
+  padding: 2px 8px 6px;
+}
+
+body.compact header {
+  position: fixed;
+  top: 3px;
+  right: 5px;
+  z-index: 20;
+  height: auto;
+  margin: 0;
+  padding: 2px 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: rgba(14, 17, 21, 0.94);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
+body.compact header .brand {
+  display: none;
+}
+
+body.compact:hover header,
+body.compact header:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.compact #list {
+  gap: 0;
+}
+
+body.compact .prov {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 66px;
+  align-items: baseline;
+  column-gap: 6px;
+  padding: 5px 1px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  cursor: default;
+}
+
+body.compact .prov:last-child {
+  border-bottom: 0;
+}
+
+body.compact .prov:hover {
+  background: transparent;
+}
+
+body.compact .prov::before {
+  display: none;
+}
+
+body.compact .row,
+body.compact .sub,
+body.compact .sub.compact-sub,
+body.compact .sub .meta {
+  display: contents;
+}
+
+body.compact .mark,
+body.compact .plan,
+body.compact .chip,
+body.compact .chev,
+body.compact .win,
+body.compact .sep,
+body.compact .fast,
+body.compact .wk,
+body.compact .err,
+body.compact .more,
+body.compact .bar.secondary {
+  display: none;
+}
+
+body.compact .name {
+  grid-column: 1;
+  grid-row: 1;
+  font-size: 12px;
+}
+
+body.compact .num {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  padding: 0;
+  justify-self: end;
+  font-size: 16px;
+}
+
+body.compact .num sup {
+  font-size: 9.5px;
+}
+
+body.compact .cd {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  max-width: 100%;
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.compact .cd.is-err {
+  color: var(--low);
+}
+
+body.compact .bars {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin-top: 3px;
+}
+
+body.compact .bar.primary {
+  height: 2px;
+  border-radius: 1px;
+  background-image: none;
+  box-shadow: none;
+  background-color: var(--track);
+}
+
+body.compact .bar.primary .pace,
+body.compact .bar.primary .pace-band {
+  display: none;
+}
+
+/* Settings sheet */
+#sheet {
+  display: none;
+  padding-bottom: 4px;
+}
+
+body.settings #sheet {
+  display: block;
+}
+
+body.settings #list,
+body.settings .seg,
+body.settings #btnRefresh,
+body.settings #btnPin,
+body.settings #btnCompact {
+  display: none;
+}
+
+body.compact.settings header {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  margin-bottom: 6px;
+  padding: 0 0 4px;
+}
+
+body.compact.settings header .brand {
+  display: flex;
+}
+
+#sheet h2,
+#sheet h3,
+#sheet .sec {
+  margin: 12px 0 4px;
+  font: 600 11px/1.2 var(--text);
+  color: var(--muted);
+}
+
+#sheet > :first-child {
+  margin-top: 4px;
+}
+
+.opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+  font: 400 12px/1.3 var(--text);
+  color: var(--ink);
+}
+
+.opt:last-of-type {
+  border-bottom: 0;
+}
+
+.opt label,
+.opt > span {
+  min-width: 0;
+}
+
+.opt small {
+  display: block;
+  margin-top: 1px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+/* Tactile instrument toggle switch */
+.switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 16px;
+  margin: 0;
+  appearance: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--well);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 140ms ease;
+}
+
+.switch:checked {
+  background: rgba(76, 195, 138, 0.22);
+  border-color: var(--ok);
+}
+
+.switch:checked::after {
+  transform: translateX(12px);
+  background: var(--ok);
+}
+
+/* Selects and text inputs */
+#sheet select,
+#sheet input[type="text"],
+#sheet input[type="url"],
+#sheet input[type="number"],
+#sheet input:not([type="checkbox"]) {
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--well);
+  color: var(--ink);
+  font: 400 11.5px/1 var(--text);
+}
+
+#sheet select {
+  cursor: pointer;
+}
+
+#sheet select option {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+#sheet input:not([type="checkbox"]) {
+  min-width: 0;
+  width: 132px;
+}
+
+#sheet input::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+/* Keyboard shortcut hints */
+#keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font: 400 10.5px/1.4 var(--text);
+  color: var(--muted);
+}
+
+#keys kbd,
+#sheet kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 1px 5px;
+  margin-right: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--panel);
+  box-shadow: inset 0 -1px 0 rgba(237, 241, 245, 0.08);
+  color: var(--ink);
+  font: 500 10px/1.25 var(--num);
+  text-align: center;
+}
+
+/* Toast notification */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 8px;
+  z-index: 30;
+  max-width: calc(100% - 24px);
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font: 500 11px/1.25 var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  pointer-events: none;
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.toast.show,
+.toast.on,
+.toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Reduced motion */
+.empty {
+  padding: 22px 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  #btnRefresh.spin svg,
+  #btnRefresh.spinning svg,
+  #btnRefresh[aria-busy="true"] svg,
+  .icon.spin svg,
+  .bar.is-loading > i {
+    animation: none !important;
+  }
+  #btnRefresh.spin,
+  #btnRefresh.spinning,
+  #btnRefresh[aria-busy="true"] {
+    opacity: 0.55;
+  }
+}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="brand">
+    <svg class="emblem" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="0.75" y="0.75" width="14.5" height="14.5" rx="3.5" fill="#161A20" stroke="rgba(237,241,245,0.16)" stroke-width="1"/>
+      <path d="M4.2 11.4 A4.8 4.8 0 1 1 11.8 11.4" fill="none" stroke="#4CC38A" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="8" y1="8.4" x2="10.7" y2="5.7" stroke="#EDF1F5" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="8" cy="8.4" r="1.15" fill="#EDF1F5"/>
+    </svg>
+    <span class="bname">Gauge</span>
+    <small id="updated"></small>
+  </div>
+  <div class="seg"><button id="btnMode" aria-pressed="true"></button></div>
+  <button class="icon" id="btnRefresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
+  <button class="icon" id="btnPin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 4 3H6l4-3z"/><path d="M12 13v7"/></svg></button>
+  <button class="icon" id="btnCompact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 12h8"/></svg></button>
+  <button class="icon" id="btnSettings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+</header>
+<div id="list" aria-live="polite"></div>
+<div id="sheet" role="region" aria-labelledby="hSources">
+  <h3 id="hSources"></h3>
+  <div id="srcOpts"></div>
+  <div class="opt"><label for="agyPath"><span id="lAgy"></span><small id="lAgyHint"></small><input type="text" id="agyPath" spellcheck="false"></label></div>
+  <h3 id="hView"></h3>
+  <div class="opt"><label for="interval" id="lInterval"></label><select id="interval"></select></div>
+  <div class="opt"><label for="lang" id="lLang"></label><select id="lang"></select></div>
+  <div class="opt"><label for="optTop" id="lTop"></label><input type="checkbox" class="switch" id="optTop"></div>
+  <div class="opt"><label for="optAuto" id="lAuto"></label><input type="checkbox" class="switch" id="optAuto"></div>
+  <div class="keys" id="keys"></div>
+</div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+'use strict';
+const T = {
+  ko: {
+    left: '남음', used: '사용', modeTitle: '남은 양/사용량 전환 (U)', refresh: '새로고침 (R)', pin: '항상 위 (T)', compact: '미니 보기 (M)', settings: '설정', back: '닫기',
+    updated: '{age} 갱신', updating: '읽는 중…', next: '다음 갱신 {t}', justNow: '방금',
+    agoS: '{n}초 전', agoM: '{n}분 전', agoH: '{n}시간 전', agoD: '{n}일 전',
+    inM: '{n}분 후', inHM: '{h}시간 {m}분 후', inDH: '{d}일 {h}시간 후', resetsAt: '{in} 초기화 ({at})',
+    '5h': '5시간', weekly: '주간', monthly: '월간', weekly_opus: '주간 Opus', weekly_sonnet: '주간 Sonnet', other: '기타',
+    src_claude_code: 'Claude Code 로그인으로 읽음', src_codex: 'Codex 로그인으로 읽음', src_agy: 'agy usage로 읽음',
+    stale: '{age} 값', fast: '{d}%p 빠름', paceTitle: '눈금: 이 기간 중 지나간 시간', failed: '읽기 실패', details: '클릭하면 자세히', collapse: '자세히 접기',
+    loading: '읽는 중…', empty: '켜진 서비스가 없습니다. 설정에서 켜세요.',
+    e_not_installed_claude: 'Claude Code 로그인 정보를 찾지 못했습니다.', h_not_installed_claude: '터미널에서 <code>claude</code>를 실행해 로그인하세요.',
+    e_not_installed_chatgpt: 'Codex 로그인 정보를 찾지 못했습니다.', h_not_installed_chatgpt: '터미널에서 <code>codex login</code>을 실행하세요.',
+    e_not_installed_gemini: 'agy를 찾지 못했습니다.', h_not_installed_gemini: '설정에서 agy.exe 경로를 지정하세요.',
+    e_not_logged_in_claude: 'Claude Code가 Claude 계정으로 로그인되어 있지 않습니다.', h_not_logged_in_claude: '<code>claude</code> 실행 후 <code>/login</code>으로 구독 계정에 로그인하세요.',
+    e_not_logged_in_chatgpt: 'Codex가 ChatGPT 계정으로 로그인되어 있지 않습니다.', h_not_logged_in_chatgpt: '<code>codex login</code>으로 ChatGPT 계정에 로그인하세요.',
+    e_not_logged_in_gemini: 'agy가 로그인되어 있지 않습니다.', h_not_logged_in_gemini: '터미널에서 <code>agy login</code>을 실행하세요.',
+    e_token_expired_claude: 'Claude Code 로그인이 만료되었습니다.', h_token_expired_claude: '자동 갱신에 실패했습니다. 터미널에서 <code>claude</code>를 실행해 다시 로그인하세요.',
+    e_token_expired_chatgpt: 'Codex 로그인이 만료되었습니다.', h_token_expired_chatgpt: '자동 갱신에 실패했습니다. 터미널에서 <code>codex login</code>을 실행해 다시 로그인하세요.',
+    e_token_expired_gemini: 'agy 로그인이 만료되었습니다.', h_token_expired_gemini: '<code>agy login</code>을 다시 실행하세요.',
+    e_network: '서비스에 연결하지 못했습니다.', h_network: '연결을 확인하세요. 다음 갱신 때 다시 시도합니다.',
+    e_timeout: '응답이 늦어 중단했습니다.', h_timeout: '다음 갱신 때 다시 시도합니다.',
+    e_http: '서비스가 예상과 다른 응답을 보냈습니다.', h_http: '잠시 후 다시 시도합니다.',
+    e_parse: '사용량 형식을 읽지 못했습니다.', h_parse: '서비스 응답 형식이 바뀌었을 수 있습니다.',
+    e_rate_limited: '조회가 잦아 서비스가 잠시 막았습니다.', h_rate_limited: '{at}에 자동으로 다시 읽습니다. 그동안 마지막 값을 보여줍니다.', waiting: '조회 대기',
+    e_command: 'agy usage 실행에 실패했습니다.', h_command: '터미널에서 <code>agy usage</code>가 동작하는지 확인하세요.',
+    sources: '서비스', view: '보기', interval: '갱신 주기', theme: '테마', lang: '언어', topmost: '항상 위에 표시', autostart: 'Windows 시작 시 실행',
+    agyPath: 'agy.exe 경로', agyHint: '비워 두면 PATH와 기본 위치에서 찾습니다.', agyBad: 'agy.exe 전체 경로를 입력하세요',
+    p_claude: 'Claude', p_chatgpt: 'ChatGPT', p_gemini: 'Gemini', p_antigravity: 'Antigravity Claude/GPT 한도',
+    s30: '30초', s60: '1분', s120: '2분', s300: '5분', s600: '10분',
+    system: '시스템', light: '밝게', dark: '어둡게', auto: '시스템 언어',
+    keys: '<kbd>R</kbd> 새로고침 <kbd>U</kbd> 남음/사용 <kbd>T</kbd> 항상 위 <kbd>M</kbd> 미니',
+    saved: '저장했습니다', notSaved: '저장하지 못했습니다',
+  },
+  en: {
+    left: 'Left', used: 'Used', modeTitle: 'Switch between left and used (U)', refresh: 'Refresh (R)', pin: 'Always on top (T)', compact: 'Mini view (M)', settings: 'Settings', back: 'Close',
+    updated: 'updated {age}', updating: 'Reading…', next: 'next refresh {t}', justNow: 'just now',
+    agoS: '{n}s ago', agoM: '{n} min ago', agoH: '{n} h ago', agoD: '{n} d ago',
+    inM: 'in {n} min', inHM: 'in {h} h {m} min', inDH: 'in {d} d {h} h', resetsAt: 'resets {in} ({at})',
+    '5h': '5-hour', weekly: 'Weekly', monthly: 'Monthly', weekly_opus: 'Weekly Opus', weekly_sonnet: 'Weekly Sonnet', other: 'Other',
+    src_claude_code: 'Read with the Claude Code sign-in', src_codex: 'Read with the Codex sign-in', src_agy: 'Read with agy usage',
+    stale: 'value from {age}', fast: '{d} pts fast', paceTitle: 'Tick: how much of this window has passed', failed: 'read failed', details: 'Click for details', collapse: 'Hide details',
+    loading: 'Reading…', empty: 'No service is on. Turn one on in Settings.',
+    e_not_installed_claude: 'No Claude Code sign-in found.', h_not_installed_claude: 'Run <code>claude</code> in a terminal and sign in.',
+    e_not_installed_chatgpt: 'No Codex sign-in found.', h_not_installed_chatgpt: 'Run <code>codex login</code> in a terminal.',
+    e_not_installed_gemini: 'agy was not found.', h_not_installed_gemini: 'Set the path to agy.exe in Settings.',
+    e_not_logged_in_claude: 'Claude Code is not signed in with a Claude account.', h_not_logged_in_claude: 'Run <code>claude</code>, then <code>/login</code> with your subscription.',
+    e_not_logged_in_chatgpt: 'Codex is not signed in with a ChatGPT account.', h_not_logged_in_chatgpt: 'Run <code>codex login</code> with your ChatGPT account.',
+    e_not_logged_in_gemini: 'agy is not signed in.', h_not_logged_in_gemini: 'Run <code>agy login</code> in a terminal.',
+    e_token_expired_claude: 'The Claude Code sign-in has expired.', h_token_expired_claude: 'Automatic renewal failed. Run <code>claude</code> in a terminal and sign in again.',
+    e_token_expired_chatgpt: 'The Codex sign-in has expired.', h_token_expired_chatgpt: 'Automatic renewal failed. Run <code>codex login</code> in a terminal and sign in again.',
+    e_token_expired_gemini: 'The agy sign-in has expired.', h_token_expired_gemini: 'Run <code>agy login</code> again.',
+    e_network: 'Could not reach the service.', h_network: 'Check the connection. Gauge tries again on the next refresh.',
+    e_timeout: 'The answer took too long.', h_timeout: 'Gauge tries again on the next refresh.',
+    e_http: 'The service answered unexpectedly.', h_http: 'Gauge tries again shortly.',
+    e_parse: 'The usage answer could not be read.', h_parse: 'The service may have changed its format.',
+    e_rate_limited: 'The service paused lookups because they came too often.', h_rate_limited: 'Gauge reads it again at {at} and shows the last values until then.', waiting: 'waiting',
+    e_command: 'agy usage failed.', h_command: 'Check that <code>agy usage</code> works in a terminal.',
+    sources: 'Services', view: 'View', interval: 'Refresh every', theme: 'Theme', lang: 'Language', topmost: 'Always on top', autostart: 'Start with Windows',
+    agyPath: 'Path to agy.exe', agyHint: 'Leave empty to look on PATH and in the default folder.', agyBad: 'Enter the full path to agy.exe',
+    p_claude: 'Claude', p_chatgpt: 'ChatGPT', p_gemini: 'Gemini', p_antigravity: 'Antigravity Claude/GPT limits',
+    s30: '30 s', s60: '1 min', s120: '2 min', s300: '5 min', s600: '10 min',
+    system: 'System', light: 'Light', dark: 'Dark', auto: 'System language',
+    keys: '<kbd>R</kbd> refresh <kbd>U</kbd> left/used <kbd>T</kbd> on top <kbd>M</kbd> mini',
+    saved: 'Saved', notSaved: 'Could not save',
+  },
+};
+const WINDOW_MS = {'5h': 5 * 3600e3, weekly: 7 * 86400e3, monthly: 30 * 86400e3};
+const open = new Set(); // services whose details are shown
+let state = null, lang = 'ko';
+const $ = id => document.getElementById(id);
+const t = (k, v = {}) => String(T[lang][k] ?? T.en[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? '');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const has = name => typeof window[name] === 'function';
+const call = (name, ...args) => has(name) ? window[name](...args) : Promise.reject(new Error('no host'));
+
+const level = left => left == null ? 'none' : left >= 50 ? 'ok' : left >= 20 ? 'warn' : 'low';
+const shown = left => left == null ? null : state.settings.mode === 'used' ? 100 - left : left;
+const num = v => v == null ? '?' : String(Math.round(v));
+const label = l => T.en[l.label] ? t(l.label) : t(l.window);
+
+function ago(iso) {
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (!isFinite(s)) return '';
+  if (s < 10) return t('justNow');
+  if (s < 60) return t('agoS', {n: Math.round(s)});
+  if (s < 3600) return t('agoM', {n: Math.floor(s / 60)});
+  if (s < 86400) return t('agoH', {n: Math.floor(s / 3600)});
+  return t('agoD', {n: Math.floor(s / 86400)});
+}
+function until(iso) {
+  const m = Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 60000));
+  if (m < 60) return t('inM', {n: m});
+  if (m < 1440) return t('inHM', {h: Math.floor(m / 60), m: m % 60});
+  return t('inDH', {d: Math.floor(m / 1440), h: Math.floor(m % 1440 / 60)});
+}
+function clock(iso) {
+  const d = new Date(iso), same = d.toDateString() === new Date().toDateString();
+  return d.toLocaleString(lang === 'ko' ? 'ko-KR' : 'en-US', same ? {hour: '2-digit', minute: '2-digit'} : {month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit'});
+}
+// Share of the window already gone (0..100), from its reset time and length.
+function elapsed(l) {
+  const len = WINDOW_MS[l.window];
+  if (!len || !l.resets_at) return null;
+  const left = Date.parse(l.resets_at) - Date.now();
+  return isFinite(left) ? Math.max(0, Math.min(100, 100 - left / len * 100)) : null;
+}
+// Used share minus time share, in points, when it is ahead by 10 or more.
+function ahead(l) {
+  const time = elapsed(l);
+  if (l.remaining_pct == null || time == null) return 0;
+  const d = (100 - l.remaining_pct) - time;
+  return d >= 10 ? Math.round(d) : 0;
+}
+function bar(l, cls = '') {
+  const lv = level(l.remaining_pct);
+  const hasVal = l.remaining_pct != null;
+  const rawVal = hasVal ? shown(l.remaining_pct) : 0;
+  const val = hasVal ? Math.max(0, Math.min(100, rawVal)) : 0;
+  const isUsed = state.settings.mode === 'used';
+  const el = elapsed(l);
+  const ah = ahead(l);
+
+  let paceHtml = '';
+  if (el != null && hasVal) {
+    const elClamped = Math.max(0, Math.min(100, el));
+    const pacePos = isUsed ? elClamped : 100 - elClamped;
+    const needlePos = Math.max(1, Math.min(99, pacePos));
+    if (ah > 0) {
+      const bandLeft = Math.min(val, pacePos);
+      const bandWidth = Math.abs(val - pacePos);
+      if (bandWidth > 0.4) {
+        paceHtml += `<span class="pace-band ${isUsed ? 'in-used' : 'in-left'}" style="left:${bandLeft.toFixed(1)}%;width:${bandWidth.toFixed(1)}%"></span>`;
+      }
+      paceHtml += `<span class="pace fast" style="left:${needlePos.toFixed(1)}%" title="${esc(t('paceTitle'))}"></span>`;
+    } else {
+      paceHtml += `<span class="pace" style="left:${needlePos.toFixed(1)}%" title="${esc(t('paceTitle'))}"></span>`;
+    }
+  }
+
+  const ariaVal = hasVal ? ` aria-valuenow="${Math.round(val)}"` : '';
+  const ariaLbl = `${label(l)} ${hasVal ? num(rawVal) + '%' : '?'}`;
+  const clsStr = cls ? ` ${cls}` : '';
+  return `<div class="bar${clsStr} lv-${lv}" role="meter" aria-valuemin="0" aria-valuemax="100"${ariaVal} aria-label="${esc(ariaLbl)}">` +
+    `<i style="width:${hasVal ? val.toFixed(1) : 0}%"></i>${paceHtml}</div>`;
+}
+
+function provBlock(p) {
+  const limits = Array.isArray(p.limits) ? p.limits : [];
+  const primary = limits[0] || null;
+  const weekly = limits.slice(1).find(l => l.id === 'weekly')
+    || limits.slice(1).find(l => l.window === 'weekly')
+    || limits.slice(1)[0]
+    || null;
+
+  const failed = p.status === 'error';
+  const loading = p.status === 'loading' && !limits.length;
+  const isOpen = open.has(p.id);
+  const dim = Boolean(p.stale || (failed && !limits.length));
+
+  const svc = p.id.startsWith('antigravity') ? 'antigravity'
+    : p.id.includes('claude') ? 'claude'
+    : (p.id.includes('chatgpt') || p.id.includes('codex') || p.id.includes('openai')) ? 'chatgpt'
+    : p.id.includes('gemini') ? 'gemini'
+    : 'default';
+
+  const pLeft = primary ? primary.remaining_pct : null;
+  const pLv = primary ? level(pLeft) : (failed ? 'low' : 'none');
+  const pShown = (primary && pLeft != null) ? shown(pLeft) : null;
+
+  const numHtml = loading
+    ? `<span class="num lv-none">…</span>`
+    : (pShown != null
+      ? `<span class="num lv-${pLv}">${esc(num(pShown))}<sup>%</sup></span>`
+      : `<span class="num lv-${pLv}">${esc(num(null))}</span>`);
+
+  const chipText = p.error === 'rate_limited' ? t('waiting') : t('failed');
+  let chipHtml = '';
+  if (failed) {
+    chipHtml = `<span class="chip${p.error === 'rate_limited' ? ' is-wait' : ''}">${esc(chipText)}</span>`;
+  } else if (p.stale && p.updated_at) {
+    chipHtml = `<span class="chip is-stale">${esc(t('stale', { age: ago(p.updated_at) }))}</span>`;
+  }
+
+  const planHtml = p.plan ? `<span class="plan">${esc(p.plan)}</span>` : '';
+  const chevHtml = loading ? '' : `<span class="chev" aria-hidden="true"></span>`;
+
+  let barsHtml = '';
+  if (primary) {
+    barsHtml = `<div class="bars">${bar(primary, 'primary')}${weekly ? bar(weekly, 'secondary') : ''}</div>`;
+  } else if (loading) {
+    barsHtml = `<div class="bars"><div class="bar primary lv-none is-loading" role="progressbar" aria-label="${esc(t('loading'))}"><i></i></div></div>`;
+  }
+
+  let subHtml = '';
+  if (primary) {
+    const parts = [`<span class="win">${esc(label(primary))}</span>`];
+    const rst = primary.resets_at ? until(primary.resets_at) : '';
+    if (rst) {
+      parts.push(`<span class="sep">·</span><span class="cd">${esc(rst)}</span>`);
+    } else if (p.stale && p.updated_at) {
+      parts.push(`<span class="sep">·</span><span class="cd">${esc(t('stale', { age: ago(p.updated_at) }))}</span>`);
+    } else {
+      parts.push(`<span class="cd"></span>`);
+    }
+    const ah = ahead(primary);
+    if (ah > 0) {
+      parts.push(`<span class="sep">·</span><span class="fast">${esc(t('fast', { d: ah }))}</span>`);
+    }
+
+    let wkHtml = '';
+    if (weekly) {
+      const wLeft = weekly.remaining_pct;
+      const wLv = level(wLeft);
+      const wText = wLeft != null ? `${num(shown(wLeft))}%` : num(null);
+      wkHtml = `<span class="wk">${esc(label(weekly))} <b class="lv-${wLv}">${esc(wText)}</b></span>`;
+    }
+    subHtml = `<div class="sub"><span class="meta">${parts.join('')}</span>${wkHtml}</div>`;
+  } else if (loading) {
+    subHtml = `<div class="sub"><span class="meta"><span class="cd">${esc(t('loading'))}</span></span></div>`;
+  } else if (failed) {
+    subHtml = `<div class="sub compact-sub"><span class="meta"><span class="cd is-err">${esc(chipText)}</span></span></div>`;
+  }
+
+  let errHtml = '';
+  if (failed) {
+    const base = p.id.startsWith('antigravity') ? 'gemini' : p.id;
+    const code = p.error || 'command';
+    const msgKey = T.en[`e_${code}_${base}`] ? `e_${code}_${base}` : `e_${code}`;
+    const hintKey = T.en[`h_${code}_${base}`] ? `h_${code}_${base}` : `h_${code}`;
+    const hintHtml = T.en[hintKey]
+      ? `<span class="hint">${t(hintKey, { at: p.retry_at ? esc(clock(p.retry_at)) : '' })}</span>`
+      : '';
+    errHtml = `<div class="err"><span class="emsg">${esc(t(msgKey))}</span>${hintHtml}</div>`;
+  }
+
+  let moreHtml = '';
+  if (isOpen && (limits.length || p.source || p.updated_at)) {
+    const rows = limits.map(l => {
+      const lv = level(l.remaining_pct);
+      const vText = l.remaining_pct != null ? `${num(shown(l.remaining_pct))}%` : num(null);
+      const ah = ahead(l);
+      const paceBadge = ah > 0 ? `<span class="mpace">${esc(t('fast', { d: ah }))}</span>` : '';
+      const when = l.resets_at
+        ? `<span class="when">${esc(t('resetsAt', { in: until(l.resets_at), at: clock(l.resets_at) }))}</span>`
+        : '';
+      return `<div class="mrow">` +
+        `<div class="mhead"><span class="mlabel">${esc(label(l))}</span>${paceBadge}<b class="mval lv-${lv}">${esc(vText)}</b></div>` +
+        `${bar(l, 'detail')}${when}</div>`;
+    }).join('');
+
+    const srcParts = [];
+    if (p.source) srcParts.push(esc(t(p.source)));
+    if (p.stale && p.updated_at) srcParts.push(esc(t('stale', { age: ago(p.updated_at) })));
+    else if (p.updated_at) srcParts.push(esc(ago(p.updated_at)));
+    const srcHtml = srcParts.length ? `<div class="src">${srcParts.join(' · ')}</div>` : '';
+
+    moreHtml = `<div class="more">${rows}${srcHtml}</div>`;
+  }
+
+  const classes = ['prov'];
+  if (dim) classes.push('dim');
+  if (failed) classes.push('err-state');
+  const tip = isOpen && T.en.collapse ? t('collapse') : t('details');
+
+  return `<button class="${classes.join(' ')}" data-id="${esc(p.id)}" data-lv="${pLv}" aria-expanded="${isOpen ? 'true' : 'false'}" title="${esc(tip)}">` +
+    `<div class="row"><span class="mark svc-${svc}" aria-hidden="true"></span><span class="name">${esc(p.name)}</span>${planHtml}${chipHtml}${numHtml}${chevHtml}</div>` +
+    `${barsHtml}${subHtml}${errHtml}${moreHtml}</button>`;
+}
+
+function render() {
+  if (!state) return;
+  const s = state.settings;
+  lang = s.lang || ((navigator.language || 'ko').toLowerCase().startsWith('ko') ? 'ko' : 'en');
+  document.documentElement.lang = lang;
+  document.documentElement.dataset.theme = 'dark';
+  document.body.classList.toggle('compact', !!s.compact);
+
+  // One switch showing what the numbers mean now; a click flips it.
+  $('btnMode').textContent = t(s.mode === 'used' ? 'used' : 'left');
+  $('btnMode').title = t('modeTitle');
+  const inSettings = document.body.classList.contains('settings');
+  for (const [id, key] of [['btnRefresh', 'refresh'], ['btnPin', 'pin'], ['btnCompact', 'compact'], ['btnSettings', inSettings ? 'back' : 'settings']]) {
+    $(id).title = t(key); $(id).setAttribute('aria-label', t(key));
+  }
+  $('btnSettings').setAttribute('aria-pressed', inSettings);
+  $('btnPin').setAttribute('aria-pressed', !!s.topmost);
+  $('btnCompact').setAttribute('aria-pressed', !!s.compact);
+  $('btnRefresh').classList.toggle('spin', !!state.refreshing);
+  $('updated').textContent = state.refreshing ? t('updating') : state.last_refresh ? t('updated', {age: ago(state.last_refresh)}) : '';
+  $('updated').title = state.next_refresh ? t('next', {t: clock(state.next_refresh)}) + ' · v' + state.version : '';
+
+  $('list').innerHTML = state.providers.length ? state.providers.map(provBlock).join('') : `<div class="empty">${esc(t('empty'))}</div>`;
+  renderSheet();
+  fit();
+}
+
+// The window takes the height of what is shown.
+function fit() {
+  if (!has('lwFit')) return;
+  requestAnimationFrame(() => call('lwFit', Math.ceil($('app').getBoundingClientRect().height)).catch(() => {}));
+}
+
+function renderSheet() {
+  const s = state.settings;
+  $('hSources').textContent = t('sources'); $('hView').textContent = t('view');
+  $('srcOpts').innerHTML = ['claude', 'chatgpt', 'gemini', 'antigravity'].map(id => `<div class="opt"><label for="p_${id}">${esc(t('p_' + id))}</label><input type="checkbox" class="switch" id="p_${id}" data-provider="${id}" ${s.providers[id] ? 'checked' : ''}></div>`).join('');
+  $('lAgy').textContent = t('agyPath'); $('lAgyHint').textContent = t('agyHint');
+  if (document.activeElement !== $('agyPath')) $('agyPath').value = s.agy_path || '';
+  $('agyPath').placeholder = 'C:\\...\\agy\\bin\\agy.exe';
+  $('lInterval').textContent = t('interval'); $('lLang').textContent = t('lang');
+  $('lTop').textContent = t('topmost'); $('lAuto').textContent = t('autostart');
+  fill($('interval'), [30, 60, 120, 300, 600].map(n => [n, t('s' + n)]), s.interval_sec);
+  fill($('lang'), [['', t('auto')], ['ko', '한국어'], ['en', 'English']], s.lang);
+  $('optTop').checked = !!s.topmost; $('optAuto').checked = !!state.autostart;
+  $('keys').innerHTML = t('keys');
+}
+function fill(sel, options, value) {
+  if (document.activeElement === sel) return;
+  sel.innerHTML = options.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+  sel.value = String(value);
+}
+
+let toastTimer;
+function toast(text) { const el = $('toast'); el.textContent = text; el.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.display = 'none', 1800); }
+async function set(key, value) {
+  if (!has('lwSet')) { // design preview in a browser
+    if (key.startsWith('provider:')) state.settings.providers[key.slice(9)] = value; else state.settings[key] = value;
+    return render();
+  }
+  try { update(await call('lwSet', key, value)); }
+  catch (_) { toast(key === 'agy_path' ? t('agyBad') : t('notSaved')); renderSheet(); }
+}
+function update(next) { if (next) { state = next; render(); } }
+window.gauge = {update};
+
+$('list').addEventListener('click', e => {
+  const id = e.target.closest('.prov')?.dataset.id;
+  if (!id || document.body.classList.contains('compact')) return;
+  open.has(id) ? open.delete(id) : open.add(id);
+  render();
+});
+$('btnMode').onclick = () => set('mode', state.settings.mode === 'used' ? 'left' : 'used');
+$('btnRefresh').onclick = () => { call('lwRefresh').catch(() => {}); if (state && has('lwRefresh')) { state.refreshing = true; render(); } };
+$('btnPin').onclick = () => set('topmost', !state.settings.topmost);
+$('btnCompact').onclick = () => { document.body.classList.remove('settings'); set('compact', !state.settings.compact); };
+$('btnSettings').onclick = () => { document.body.classList.toggle('settings'); render(); };
+$('srcOpts').addEventListener('change', e => { const id = e.target.dataset.provider; if (id) set('provider:' + id, e.target.checked); });
+$('interval').onchange = e => set('interval_sec', Number(e.target.value));
+$('lang').onchange = e => set('lang', e.target.value);
+$('optTop').onchange = e => set('topmost', e.target.checked);
+$('agyPath').onchange = e => set('agy_path', e.target.value.trim());
+$('optAuto').onchange = async e => {
+  try { state.autostart = await call('lwAutostart', e.target.checked); toast(t('saved')); }
+  catch (_) { toast(t('notSaved')); }
+  renderSheet();
+};
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input[type=text], select')) return;
+  if (e.key === 'Escape' && document.body.classList.contains('settings')) return $('btnSettings').onclick();
+  if (e.ctrlKey || e.altKey || e.metaKey || !state) return;
+  const k = e.key.toLowerCase();
+  if (k === 'r' || e.key === 'F5') { e.preventDefault(); $('btnRefresh').onclick(); }
+  else if (k === 'u') set('mode', state.settings.mode === 'used' ? 'left' : 'used');
+  else if (k === 't') $('btnPin').onclick();
+  else if (k === 'm') $('btnCompact').onclick();
+});
+setInterval(render, 20000); // countdowns and "N min ago"
+
+if (has('lwState')) {
+  call('lwState').then(update);
+} else {
+  // Opened in a browser (design preview): sample values.
+  const at = min => new Date(Date.now() + min * 60000).toISOString();
+  update({version: 'preview', refreshing: false, last_refresh: at(-0.2), next_refresh: at(1), autostart: false,
+    settings: {mode: 'left', topmost: false, compact: false, interval_sec: 120, theme: 'light', lang: '', providers: {claude: true, chatgpt: true, gemini: true, antigravity: true}, agy_path: ''},
+    providers: [
+      {id: 'claude', name: 'Claude', plan: 'Max 5x', source: 'src_claude_code', status: 'ok', stale: false, updated_at: at(-1), limits: [{id: '5h', label: '5h', window: '5h', remaining_pct: 77, resets_at: at(267)}, {id: 'weekly', label: 'weekly', window: 'weekly', remaining_pct: 83, resets_at: at(7740)}, {id: 'weekly_opus', label: 'weekly_opus', window: 'weekly', remaining_pct: 88, resets_at: at(7740)}]},
+      {id: 'chatgpt', name: 'ChatGPT', plan: 'Plus', source: 'src_codex', status: 'ok', stale: false, updated_at: at(-1), limits: [{id: '5h', label: '5h', window: '5h', remaining_pct: 100, resets_at: at(300)}, {id: 'weekly', label: 'weekly', window: 'weekly', remaining_pct: 90, resets_at: at(8268)}]},
+      {id: 'gemini', name: 'Gemini', plan: '', source: 'src_agy', status: 'error', error: 'timeout', stale: true, updated_at: at(-33), limits: [{id: '5h', label: '5h', window: '5h', remaining_pct: 89, resets_at: at(99)}, {id: 'weekly', label: 'weekly', window: 'weekly', remaining_pct: 96, resets_at: at(9900)}]},
+      {id: 'antigravity', name: 'Antigravity · Claude/GPT', plan: '', source: 'src_agy', status: 'ok', stale: false, updated_at: at(-1), limits: [{id: '5h', label: '5h', window: '5h', remaining_pct: 100}, {id: 'weekly', label: 'weekly', window: 'weekly', remaining_pct: 100}]},
+    ]});
+}
+})();
+</script>
+</body>
+</html>

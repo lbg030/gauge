@@ -1,0 +1,5 @@
+# build output (published as a release asset instead)
+*.exe
+*.exe~
+# local tooling
+.claude/
