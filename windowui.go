@@ -18,7 +18,7 @@ var (
 const (
 	normalW, normalH = 300, 300 // logical px; the height then follows the content
 	compactW         = 220
-	minW             = 240
+	minW             = 265
 )
 
 // windowUI ties the WebView2 window to the app: bindings, size, position.

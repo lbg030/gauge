@@ -688,40 +688,33 @@ body.settings #btnSettings {
   font-variant-numeric: tabular-nums;
 }
 
-/* Usage running ahead of time: shown on the card itself, no need to open it */
-.paceline {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 6px;
-  padding: 4px 7px;
-  border: 1px solid rgba(227, 168, 66, 0.22);
-  border-radius: 5px;
-  background: rgba(227, 168, 66, 0.07);
-  font: 400 11px/1.25 var(--text);
-  color: var(--warn);
+/* Pace chips next to the service name: "5시간 +7%p" = 7 points ahead of
+   time. Calm under 10 points, amber from 10, red from 20. Hover for the
+   details (including when it would run out at this pace). */
+.pchip {
+  flex: 0 0 auto;
+  align-self: center;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(237, 241, 245, 0.16);
+  background: rgba(237, 241, 245, 0.05);
+  font: 500 10px/1.25 var(--text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  flex-wrap: wrap;
-  row-gap: 2px;
 }
-.paceline .pl {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+.pchip + .pchip { margin-left: -2px; }
+.pchip.pace-mild { color: rgba(237, 241, 245, 0.78); }
+.pchip.pace-warn { color: var(--warn); border-color: rgba(227, 168, 66, 0.4); background: rgba(227, 168, 66, 0.1); }
+.pchip.pace-crit { color: var(--low); border-color: rgba(232, 111, 94, 0.42); background: rgba(232, 111, 94, 0.12); }
+.pchip .pl-short { display: none; }
+/* Narrow window: short window names, no unit (the tooltip has it all). */
+@media (max-width: 299px) {
+  .pchip .pl-long, .pchip .pu { display: none; }
+  .pchip .pl-short { display: inline; }
 }
-.paceline svg { width: 11px; height: 11px; flex: 0 0 auto; display: block; }
-.paceline b { font-weight: 600; }
-.paceline .sep { opacity: 0.5; }
-.paceline .pl > span { flex: 0 0 auto; }
-.paceline .pout { flex: 0 0 auto; margin-left: auto; font-weight: 600; }
-.prov[data-lv="low"] .paceline {
-  color: var(--low);
-  border-color: rgba(232, 111, 94, 0.26);
-  background: rgba(232, 111, 94, 0.08);
-}
-body.compact .paceline { display: none; }
+/* Two chips need the room of the plan name, which stays in the details. */
+.prov.two-fast .plan { display: none; }
+body.compact .pchip { display: none; }
 
 /* Error block */
 .err {
@@ -1230,7 +1223,8 @@ body.compact.settings header .brand {
 const T = {
   ko: {
     left: '남음', used: '사용', modeTitle: '남은 양/사용량 전환 (U)', refresh: '새로고침 (R)', pin: '항상 위 (T)', compact: '미니 보기 (M)', settings: '설정', back: '닫기', minimize: '최소화', quit: 'Gauge 종료',
-    paceHead: '빠름', paceItem: '{w} +{d}%p', runOut: '{in} 소진', paceTip: '지나간 시간보다 사용량이 10%p 이상 앞서 있어요. 이 속도면 초기화 전에 다 쓸 수 있어요.',
+    short5h: '5h', shortWk: '주', pts: '%p', dM: '{n}분', dH: '{h}시간', dHM: '{h}시간 {m}분', dDH: '{d}일 {h}시간',
+    tipUsed: '{w}: {u}% 사용', tipTime: '(시간은 {e}% 지남)', tipAhead: '→ {d}%p 빠름', tipOut: '이 속도면 약 {t} 후 소진', tipReset: '초기화 {t}',
     updated: '{age} 갱신', updating: '읽는 중…', next: '다음 갱신 {t}', justNow: '방금',
     agoS: '{n}초 전', agoM: '{n}분 전', agoH: '{n}시간 전', agoD: '{n}일 전',
     inM: '{n}분 후', inHM: '{h}시간 {m}분 후', inDH: '{d}일 {h}시간 후', resetsAt: '{in} 초기화 ({at})',
@@ -1255,7 +1249,7 @@ const T = {
     e_command: 'agy usage 실행에 실패했습니다.', h_command: '터미널에서 <code>agy usage</code>가 동작하는지 확인하세요.',
     sources: '서비스', view: '보기', interval: '갱신 주기', theme: '테마', lang: '언어', topmost: '항상 위에 표시', autostart: 'Windows 시작 시 실행',
     agyPath: 'agy.exe 경로', agyHint: '비워 두면 PATH와 기본 위치에서 찾습니다.', agyBad: 'agy.exe 전체 경로를 입력하세요',
-    p_claude: 'Claude', p_chatgpt: 'ChatGPT', p_gemini: 'Gemini', p_antigravity: 'Antigravity Claude/GPT 한도',
+    p_claude: 'Claude', p_chatgpt: 'ChatGPT', p_gemini: 'Gemini', p_antigravity: 'Agy Claude/GPT 한도',
     s30: '30초', s60: '1분', s120: '2분', s300: '5분', s600: '10분',
     system: '시스템', light: '밝게', dark: '어둡게', auto: '시스템 언어',
     keys: '<kbd>R</kbd> 새로고침 <kbd>U</kbd> 남음/사용 <kbd>T</kbd> 항상 위 <kbd>M</kbd> 미니',
@@ -1263,7 +1257,8 @@ const T = {
   },
   en: {
     left: 'Left', used: 'Used', modeTitle: 'Switch between left and used (U)', refresh: 'Refresh (R)', pin: 'Always on top (T)', compact: 'Mini view (M)', settings: 'Settings', back: 'Close', minimize: 'Minimize', quit: 'Quit Gauge',
-    paceHead: 'fast', paceItem: '{w} +{d} pts', runOut: 'empty {in}', paceTip: 'Usage is 10+ points ahead of the time that has passed. At this rate it may run out before the reset.',
+    short5h: '5h', shortWk: 'wk', pts: '', dM: '{n}m', dH: '{h}h', dHM: '{h}h {m}m', dDH: '{d}d {h}h',
+    tipUsed: '{w}: {u}% used', tipTime: '({e}% of the time passed)', tipAhead: '→ {d} pts fast', tipOut: 'at this rate empty in about {t}', tipReset: 'resets {t}',
     updated: 'updated {age}', updating: 'Reading…', next: 'next refresh {t}', justNow: 'just now',
     agoS: '{n}s ago', agoM: '{n} min ago', agoH: '{n} h ago', agoD: '{n} d ago',
     inM: 'in {n} min', inHM: 'in {h} h {m} min', inDH: 'in {d} d {h} h', resetsAt: 'resets {in} ({at})',
@@ -1288,7 +1283,7 @@ const T = {
     e_command: 'agy usage failed.', h_command: 'Check that <code>agy usage</code> works in a terminal.',
     sources: 'Services', view: 'View', interval: 'Refresh every', theme: 'Theme', lang: 'Language', topmost: 'Always on top', autostart: 'Start with Windows',
     agyPath: 'Path to agy.exe', agyHint: 'Leave empty to look on PATH and in the default folder.', agyBad: 'Enter the full path to agy.exe',
-    p_claude: 'Claude', p_chatgpt: 'ChatGPT', p_gemini: 'Gemini', p_antigravity: 'Antigravity Claude/GPT limits',
+    p_claude: 'Claude', p_chatgpt: 'ChatGPT', p_gemini: 'Gemini', p_antigravity: 'Agy Claude/GPT limits',
     s30: '30 s', s60: '1 min', s120: '2 min', s300: '5 min', s600: '10 min',
     system: 'System', light: 'Light', dark: 'Dark', auto: 'System language',
     keys: '<kbd>R</kbd> refresh <kbd>U</kbd> left/used <kbd>T</kbd> on top <kbd>M</kbd> mini',
@@ -1337,12 +1332,35 @@ function elapsed(l) {
   const left = Date.parse(l.resets_at) - Date.now();
   return isFinite(left) ? Math.max(0, Math.min(100, 100 - left / len * 100)) : null;
 }
-// Used share minus time share, in points, when it is ahead by 10 or more.
+// Used share minus time share, in whole points, when usage is ahead of time.
 function ahead(l) {
   const time = elapsed(l);
   if (l.remaining_pct == null || time == null) return 0;
-  const d = (100 - l.remaining_pct) - time;
-  return d >= 10 ? Math.round(d) : 0;
+  const d = Math.round((100 - l.remaining_pct) - time);
+  return d >= 1 ? d : 0;
+}
+// How loud the pace chip is, by the lead alone. (Any lead means the average
+// pace would run out before the reset, so that cannot tell cases apart.)
+function paceTier(l) {
+  const d = ahead(l);
+  return !d ? '' : d >= 20 ? 'pace-crit' : d >= 10 ? 'pace-warn' : 'pace-mild';
+}
+// Short duration for tight spots: 25분 / 1시간 50분 / 1일 6시간.
+function dur(m) {
+  if (m < 60) return t('dM', {n: m});
+  if (m < 1440) return m % 60 ? t('dHM', {h: Math.floor(m / 60), m: m % 60}) : t('dH', {h: m / 60});
+  return t('dDH', {d: Math.floor(m / 1440), h: Math.floor(m % 1440 / 60)});
+}
+// One tooltip line per window: used vs. time passed, lead, run-out and reset.
+function paceTip(l) {
+  if (l.remaining_pct == null) return '';
+  const el = elapsed(l), d = ahead(l), out = runOut(l);
+  let s = t('tipUsed', {w: label(l), u: num(100 - l.remaining_pct)});
+  if (el != null) s += ' ' + t('tipTime', {e: Math.round(el)});
+  if (d) s += ' ' + t('tipAhead', {d});
+  if (out != null) s += ' · ' + t('tipOut', {t: dur(out)});
+  if (l.resets_at) s += ' · ' + t('tipReset', {t: until(l.resets_at)});
+  return s;
 }
 // Minutes until the window is used up at the pace so far, when that comes
 // before its reset; otherwise null.
@@ -1426,6 +1444,13 @@ function provBlock(p) {
   }
 
   const planHtml = p.plan ? `<span class="plan">${esc(p.plan)}</span>` : '';
+  // Pace next to the name: one chip per window that runs ahead of time,
+  // e.g. "5시간 +7%p". Red when it would run out before the reset.
+  const fast = failed ? [] : [primary, weekly].filter(l => l && ahead(l));
+  const paceHtml = fast.map(l =>
+    `<span class="pchip ${paceTier(l)}" title="${esc(paceTip(l))}">` +
+    `<span class="pl-long">${esc(label(l))}</span><span class="pl-short">${esc(t(l.window === '5h' ? 'short5h' : 'shortWk'))}</span>` +
+    ` +${ahead(l)}<span class="pu">${esc(t('pts'))}</span></span>`).join('');
   const chevHtml = loading ? '' : `<span class="chev" aria-hidden="true"></span>`;
 
   let barsHtml = '';
@@ -1459,19 +1484,6 @@ function provBlock(p) {
     subHtml = `<div class="sub"><span class="meta"><span class="cd">${esc(t('loading'))}</span></span></div>`;
   } else if (failed) {
     subHtml = `<div class="sub compact-sub"><span class="meta"><span class="cd is-err">${esc(chipText)}</span></span></div>`;
-  }
-
-  // Pace, on the card itself: which windows run ahead of time, and when the
-  // soonest of them would be used up.
-  let paceLine = '';
-  const fastOnes = [primary, weekly].filter(Boolean).map(l => ({l, d: ahead(l)})).filter(x => x.d > 0);
-  if (fastOnes.length && !failed) {
-    const items = fastOnes.map(x => `<span>${esc(t('paceItem', {w: label(x.l), d: x.d}))}</span>`).join('<span class="sep">·</span>');
-    const outs = fastOnes.map(x => runOut(x.l)).filter(v => v != null);
-    const outHtml = outs.length ? `<span class="pout">${esc(t('runOut', {in: untilMin(Math.min(...outs))}))}</span>` : '';
-    paceLine = `<div class="paceline" title="${esc(t('paceTip'))}"><span class="pl">` +
-      `<svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M6.8 0.8 2.2 6.9h3.1L4.8 11.2 9.6 5H6.4z"/></svg>` +
-      `${items}<b>${esc(t('paceHead'))}</b></span>${outHtml}</div>`;
   }
 
   let errHtml = '';
@@ -1513,11 +1525,12 @@ function provBlock(p) {
   const classes = ['prov'];
   if (dim) classes.push('dim');
   if (failed) classes.push('err-state');
+  if (fast.length > 1) classes.push('two-fast');
   const tip = isOpen && T.en.collapse ? t('collapse') : t('details');
 
   return `<button class="${classes.join(' ')}" data-id="${esc(p.id)}" data-lv="${pLv}" aria-expanded="${isOpen ? 'true' : 'false'}" title="${esc(tip)}">` +
-    `<div class="row"><span class="mark svc-${svc}" aria-hidden="true"></span><span class="name">${esc(p.name)}</span>${planHtml}${chipHtml}${numHtml}${chevHtml}</div>` +
-    `${barsHtml}${subHtml}${paceLine}${errHtml}${moreHtml}</button>`;
+    `<div class="row"><span class="mark svc-${svc}" aria-hidden="true"></span><span class="name">${esc(p.name)}</span>${planHtml}${paceHtml}${chipHtml}${numHtml}${chevHtml}</div>` +
+    `${barsHtml}${subHtml}${errHtml}${moreHtml}</button>`;
 }
 
 function render() {
@@ -1666,7 +1679,7 @@ if (has('lwState')) {
       {id: 'claude', name: 'Claude', plan: 'Max 5x', source: 'src_claude_code', status: 'ok', stale: false, updated_at: at(-1), limits: [{id: '5h', label: '5h', window: '5h', remaining_pct: 77, resets_at: at(267)}, {id: 'weekly', label: 'weekly', window: 'weekly', remaining_pct: 83, resets_at: at(7740)}, {id: 'weekly_opus', label: 'weekly_opus', window: 'weekly', remaining_pct: 88, resets_at: at(7740)}]},
       {id: 'chatgpt', name: 'ChatGPT', plan: 'Plus', source: 'src_codex', status: 'ok', stale: false, updated_at: at(-1), limits: [{id: '5h', label: '5h', window: '5h', remaining_pct: 100, resets_at: at(300)}, {id: 'weekly', label: 'weekly', window: 'weekly', remaining_pct: 90, resets_at: at(8268)}]},
       {id: 'gemini', name: 'Gemini', plan: '', source: 'src_agy', status: 'error', error: 'timeout', stale: true, updated_at: at(-33), limits: [{id: '5h', label: '5h', window: '5h', remaining_pct: 89, resets_at: at(99)}, {id: 'weekly', label: 'weekly', window: 'weekly', remaining_pct: 96, resets_at: at(9900)}]},
-      {id: 'antigravity', name: 'Antigravity · Claude/GPT', plan: '', source: 'src_agy', status: 'ok', stale: false, updated_at: at(-1), limits: [{id: '5h', label: '5h', window: '5h', remaining_pct: 100}, {id: 'weekly', label: 'weekly', window: 'weekly', remaining_pct: 100}]},
+      {id: 'antigravity', name: 'Agy Claude/GPT', plan: '', source: 'src_agy', status: 'ok', stale: false, updated_at: at(-1), limits: [{id: '5h', label: '5h', window: '5h', remaining_pct: 100}, {id: 'weekly', label: 'weekly', window: 'weekly', remaining_pct: 100}]},
     ]});
 }
 })();

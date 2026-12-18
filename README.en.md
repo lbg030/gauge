@@ -19,7 +19,7 @@ See how much of the 5-hour and weekly limits is left, and when they reset, in a 
 - **No browser needed** — reads with the account the official CLIs (Claude Code · Codex · agy) are signed in with.
 - **Uses no tokens** — calls only the usage endpoints, never a model.
 - **Keeps you signed in** — renews the Claude and ChatGPT sign-ins before they expire.
-- **Pace warning** — when you use a limit faster than time passes, the card says so without being opened, e.g. `⚡ Weekly +20 pts fast · empty in 1 d 12 h`.
+- **Pace warning** — when you use a limit even slightly faster than time passes, a chip next to the service name says so, e.g. `5-hour +7`: calm under 10 points, amber from 10, red from 20. Cards keep their size; hover to see when it would run out at this pace.
 - **Own title bar** — Gauge draws its own title bar instead of the Windows one. Drag an empty spot to move it, drag the left or right edge to change the width; a hairline under it shows the time to the next automatic refresh.
 - **Lightweight** — one 8 MB executable. No installer, no server, no API keys.
 
@@ -50,7 +50,7 @@ See how much of the 5-hour and weekly limits is left, and when they reset, in a 
 | Thick bar / thin bar | 5-hour limit / weekly limit |
 | Color | 🟢 50% or more · 🟠 20% or more · 🔴 below 20% |
 | Thin tick on a bar | Where you would be if usage kept pace with time |
-| Hatched band + `⚡ … +N pts fast` | You are that many points ahead of time (plus when it would run out, if that comes before the reset) |
+| Hatched band + `+N` chip by the name | You are N points ahead of time |
 | Click a card | Every limit with its exact reset time |
 | `조회 대기` (waiting) | The service throttled lookups; Gauge retries at the shown time |
 

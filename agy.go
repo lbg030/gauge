@@ -164,14 +164,14 @@ func isGeminiGroup(g agyGroup) bool {
 	return false
 }
 
-// groupName: "Claude and GPT models" → "Antigravity · Claude/GPT". Only a
+// groupName: "Claude and GPT models" → "Agy Claude/GPT". Only a
 // short, cleaned form of agy's own label is shown.
 func groupName(name string) string {
 	n := strings.ToLower(name)
 	if strings.Contains(n, "claude") || strings.Contains(n, "gpt") {
-		return "Antigravity · Claude/GPT"
+		return "Agy Claude/GPT"
 	}
-	return "Antigravity · " + truncate(strings.TrimSpace(name), 28)
+	return "Agy " + truncate(strings.TrimSpace(name), 28)
 }
 
 func agyLimits(g agyGroup, now time.Time) []Limit {
