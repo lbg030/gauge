@@ -46,7 +46,7 @@ html, body {
 }
 
 #app {
-  padding: 2px 10px 10px;
+  padding: 0 10px 10px;
 }
 
 /* Focus visibility */
@@ -56,15 +56,87 @@ html, body {
   outline-offset: 1px;
 }
 
-/* Header */
+/* Title bar: drawn by the page (the window has no system caption).
+   Empty parts of it move the window. */
 header {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 3px;
-  height: 32px;
-  margin-bottom: 6px;
+  gap: 2px;
+  height: 36px;
+  margin: 0 -10px 8px;
+  padding: 0 4px 0 11px;
+  background: var(--well);
   border-bottom: 1px solid var(--line);
+  cursor: default;
 }
+
+/* Time to the next automatic refresh, as a hairline along the bottom edge */
+.syncline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--ok);
+  opacity: 0.55;
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+}
+.syncline.idle { opacity: 0; }
+
+.sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 22px;
+  margin-left: 4px;
+  padding: 0 7px 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: 400 10.5px/1 var(--text);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.sync svg { width: 11px; height: 11px; flex: 0 0 auto; display: block; }
+.sync span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync:hover { color: var(--ink); background: var(--panel); border-color: var(--line); }
+
+.grow { flex: 1 1 auto; align-self: stretch; min-width: 6px; }
+
+.wsep {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: var(--line-strong);
+}
+
+/* Window controls */
+.icon.wctl { width: 26px; height: 26px; border-radius: 6px; }
+.icon.wctl svg { width: 11px; height: 11px; }
+.icon.wctl:hover { background: var(--panel-hover); border-color: transparent; }
+.icon.wctl.close:hover { background: #C42B1C; color: #fff; }
+.icon.wctl.close:active { background: #A32317; }
+
+/* Width handles at the window's left and right edges */
+.edge {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  z-index: 40;
+  width: 4px;
+  cursor: ew-resize;
+}
+.edge.l { left: 0; }
+.edge.r { right: 0; }
+body.compact .edge { display: none; }
 
 .brand {
   display: flex;
@@ -86,6 +158,11 @@ header {
 
 .brand .bname {
   flex: 0 0 auto;
+}
+
+/* The wordmark only when there is room for it; the emblem always stays. */
+@media (max-width: 339px) {
+  .brand .bname { display: none; }
 }
 
 .brand small {
@@ -611,6 +688,41 @@ body.settings #btnSettings {
   font-variant-numeric: tabular-nums;
 }
 
+/* Usage running ahead of time: shown on the card itself, no need to open it */
+.paceline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 4px 7px;
+  border: 1px solid rgba(227, 168, 66, 0.22);
+  border-radius: 5px;
+  background: rgba(227, 168, 66, 0.07);
+  font: 400 11px/1.25 var(--text);
+  color: var(--warn);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.paceline .pl {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.paceline svg { width: 11px; height: 11px; flex: 0 0 auto; display: block; }
+.paceline b { font-weight: 600; }
+.paceline .sep { opacity: 0.5; }
+.paceline .pl > span { flex: 0 0 auto; }
+.paceline .pout { flex: 0 0 auto; margin-left: auto; font-weight: 600; }
+.prov[data-lv="low"] .paceline {
+  color: var(--low);
+  border-color: rgba(232, 111, 94, 0.26);
+  background: rgba(232, 111, 94, 0.08);
+}
+body.compact .paceline { display: none; }
+
 /* Error block */
 .err {
   margin-top: 6px;
@@ -719,9 +831,16 @@ body.compact header {
   transition: opacity 140ms ease;
 }
 
-body.compact header .brand {
+body.compact header .brand,
+body.compact header .sync span,
+body.compact header .grow,
+body.compact header .seg,
+body.compact header #btnSettings,
+body.compact header .syncline {
   display: none;
 }
+
+body.compact header .sync { margin-left: 0; padding: 0 5px; }
 
 body.compact:hover header,
 body.compact header:focus-within {
@@ -1057,6 +1176,7 @@ body.compact.settings header .brand {
   .bar.is-loading > i {
     animation: none !important;
   }
+  .syncline { display: none; }
   #btnRefresh.spin,
   #btnRefresh.spinning,
   #btnRefresh[aria-busy="true"] {
@@ -1067,8 +1187,8 @@ body.compact.settings header .brand {
 </head>
 <body>
 <div id="app">
-<header>
-  <div class="brand">
+<header id="titlebar">
+  <div class="brand" title="Gauge">
     <svg class="emblem" viewBox="0 0 16 16" aria-hidden="true">
       <rect x="0.75" y="0.75" width="14.5" height="14.5" rx="3.5" fill="#161A20" stroke="rgba(237,241,245,0.16)" stroke-width="1"/>
       <path d="M4.2 11.4 A4.8 4.8 0 1 1 11.8 11.4" fill="none" stroke="#4CC38A" stroke-width="1.6" stroke-linecap="round"/>
@@ -1076,14 +1196,19 @@ body.compact.settings header .brand {
       <circle cx="8" cy="8.4" r="1.15" fill="#EDF1F5"/>
     </svg>
     <span class="bname">Gauge</span>
-    <small id="updated"></small>
   </div>
+  <button class="sync" id="btnRefresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg><span id="updated"></span></button>
+  <span class="grow" aria-hidden="true"></span>
   <div class="seg"><button id="btnMode" aria-pressed="true"></button></div>
-  <button class="icon" id="btnRefresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
   <button class="icon" id="btnPin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 4 3H6l4-3z"/><path d="M12 13v7"/></svg></button>
   <button class="icon" id="btnCompact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 12h8"/></svg></button>
   <button class="icon" id="btnSettings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  <span class="wsep" aria-hidden="true"></span>
+  <button class="icon wctl" id="btnMin"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 6.5h8"/></svg></button>
+  <button class="icon wctl close" id="btnClose"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+  <i class="syncline idle" id="syncLine" aria-hidden="true"></i>
 </header>
+<div class="edge l" data-edge="left" aria-hidden="true"></div><div class="edge r" data-edge="right" aria-hidden="true"></div>
 <div id="list" aria-live="polite"></div>
 <div id="sheet" role="region" aria-labelledby="hSources">
   <h3 id="hSources"></h3>
@@ -1104,7 +1229,8 @@ body.compact.settings header .brand {
 'use strict';
 const T = {
   ko: {
-    left: '남음', used: '사용', modeTitle: '남은 양/사용량 전환 (U)', refresh: '새로고침 (R)', pin: '항상 위 (T)', compact: '미니 보기 (M)', settings: '설정', back: '닫기',
+    left: '남음', used: '사용', modeTitle: '남은 양/사용량 전환 (U)', refresh: '새로고침 (R)', pin: '항상 위 (T)', compact: '미니 보기 (M)', settings: '설정', back: '닫기', minimize: '최소화', quit: 'Gauge 종료',
+    paceHead: '빠름', paceItem: '{w} +{d}%p', runOut: '{in} 소진', paceTip: '지나간 시간보다 사용량이 10%p 이상 앞서 있어요. 이 속도면 초기화 전에 다 쓸 수 있어요.',
     updated: '{age} 갱신', updating: '읽는 중…', next: '다음 갱신 {t}', justNow: '방금',
     agoS: '{n}초 전', agoM: '{n}분 전', agoH: '{n}시간 전', agoD: '{n}일 전',
     inM: '{n}분 후', inHM: '{h}시간 {m}분 후', inDH: '{d}일 {h}시간 후', resetsAt: '{in} 초기화 ({at})',
@@ -1136,7 +1262,8 @@ const T = {
     saved: '저장했습니다', notSaved: '저장하지 못했습니다',
   },
   en: {
-    left: 'Left', used: 'Used', modeTitle: 'Switch between left and used (U)', refresh: 'Refresh (R)', pin: 'Always on top (T)', compact: 'Mini view (M)', settings: 'Settings', back: 'Close',
+    left: 'Left', used: 'Used', modeTitle: 'Switch between left and used (U)', refresh: 'Refresh (R)', pin: 'Always on top (T)', compact: 'Mini view (M)', settings: 'Settings', back: 'Close', minimize: 'Minimize', quit: 'Quit Gauge',
+    paceHead: 'fast', paceItem: '{w} +{d} pts', runOut: 'empty {in}', paceTip: 'Usage is 10+ points ahead of the time that has passed. At this rate it may run out before the reset.',
     updated: 'updated {age}', updating: 'Reading…', next: 'next refresh {t}', justNow: 'just now',
     agoS: '{n}s ago', agoM: '{n} min ago', agoH: '{n} h ago', agoD: '{n} d ago',
     inM: 'in {n} min', inHM: 'in {h} h {m} min', inDH: 'in {d} d {h} h', resetsAt: 'resets {in} ({at})',
@@ -1192,7 +1319,9 @@ function ago(iso) {
   return t('agoD', {n: Math.floor(s / 86400)});
 }
 function until(iso) {
-  const m = Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 60000));
+  return untilMin(Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 60000)));
+}
+function untilMin(m) {
   if (m < 60) return t('inM', {n: m});
   if (m < 1440) return t('inHM', {h: Math.floor(m / 60), m: m % 60});
   return t('inDH', {d: Math.floor(m / 1440), h: Math.floor(m % 1440 / 60)});
@@ -1214,6 +1343,17 @@ function ahead(l) {
   if (l.remaining_pct == null || time == null) return 0;
   const d = (100 - l.remaining_pct) - time;
   return d >= 10 ? Math.round(d) : 0;
+}
+// Minutes until the window is used up at the pace so far, when that comes
+// before its reset; otherwise null.
+function runOut(l) {
+  const len = WINDOW_MS[l.window], el = elapsed(l);
+  if (!len || el == null || el <= 0 || l.remaining_pct == null || l.remaining_pct <= 0) return null;
+  const used = 100 - l.remaining_pct;
+  if (used <= 0) return null;
+  const need = (100 - used) / (used / (el / 100 * len));
+  const toReset = Date.parse(l.resets_at) - Date.now();
+  return need < toReset ? Math.round(need / 60000) : null;
 }
 function bar(l, cls = '') {
   const lv = level(l.remaining_pct);
@@ -1306,10 +1446,6 @@ function provBlock(p) {
     } else {
       parts.push(`<span class="cd"></span>`);
     }
-    const ah = ahead(primary);
-    if (ah > 0) {
-      parts.push(`<span class="sep">·</span><span class="fast">${esc(t('fast', { d: ah }))}</span>`);
-    }
 
     let wkHtml = '';
     if (weekly) {
@@ -1323,6 +1459,19 @@ function provBlock(p) {
     subHtml = `<div class="sub"><span class="meta"><span class="cd">${esc(t('loading'))}</span></span></div>`;
   } else if (failed) {
     subHtml = `<div class="sub compact-sub"><span class="meta"><span class="cd is-err">${esc(chipText)}</span></span></div>`;
+  }
+
+  // Pace, on the card itself: which windows run ahead of time, and when the
+  // soonest of them would be used up.
+  let paceLine = '';
+  const fastOnes = [primary, weekly].filter(Boolean).map(l => ({l, d: ahead(l)})).filter(x => x.d > 0);
+  if (fastOnes.length && !failed) {
+    const items = fastOnes.map(x => `<span>${esc(t('paceItem', {w: label(x.l), d: x.d}))}</span>`).join('<span class="sep">·</span>');
+    const outs = fastOnes.map(x => runOut(x.l)).filter(v => v != null);
+    const outHtml = outs.length ? `<span class="pout">${esc(t('runOut', {in: untilMin(Math.min(...outs))}))}</span>` : '';
+    paceLine = `<div class="paceline" title="${esc(t('paceTip'))}"><span class="pl">` +
+      `<svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M6.8 0.8 2.2 6.9h3.1L4.8 11.2 9.6 5H6.4z"/></svg>` +
+      `${items}<b>${esc(t('paceHead'))}</b></span>${outHtml}</div>`;
   }
 
   let errHtml = '';
@@ -1368,7 +1517,7 @@ function provBlock(p) {
 
   return `<button class="${classes.join(' ')}" data-id="${esc(p.id)}" data-lv="${pLv}" aria-expanded="${isOpen ? 'true' : 'false'}" title="${esc(tip)}">` +
     `<div class="row"><span class="mark svc-${svc}" aria-hidden="true"></span><span class="name">${esc(p.name)}</span>${planHtml}${chipHtml}${numHtml}${chevHtml}</div>` +
-    `${barsHtml}${subHtml}${errHtml}${moreHtml}</button>`;
+    `${barsHtml}${subHtml}${paceLine}${errHtml}${moreHtml}</button>`;
 }
 
 function render() {
@@ -1383,19 +1532,38 @@ function render() {
   $('btnMode').textContent = t(s.mode === 'used' ? 'used' : 'left');
   $('btnMode').title = t('modeTitle');
   const inSettings = document.body.classList.contains('settings');
-  for (const [id, key] of [['btnRefresh', 'refresh'], ['btnPin', 'pin'], ['btnCompact', 'compact'], ['btnSettings', inSettings ? 'back' : 'settings']]) {
+  for (const [id, key] of [['btnRefresh', 'refresh'], ['btnPin', 'pin'], ['btnCompact', 'compact'], ['btnSettings', inSettings ? 'back' : 'settings'], ['btnMin', 'minimize'], ['btnClose', 'quit']]) {
     $(id).title = t(key); $(id).setAttribute('aria-label', t(key));
   }
   $('btnSettings').setAttribute('aria-pressed', inSettings);
   $('btnPin').setAttribute('aria-pressed', !!s.topmost);
   $('btnCompact').setAttribute('aria-pressed', !!s.compact);
   $('btnRefresh').classList.toggle('spin', !!state.refreshing);
-  $('updated').textContent = state.refreshing ? t('updating') : state.last_refresh ? t('updated', {age: ago(state.last_refresh)}) : '';
-  $('updated').title = state.next_refresh ? t('next', {t: clock(state.next_refresh)}) + ' · v' + state.version : '';
+  $('updated').textContent = state.refreshing ? t('updating') : state.last_refresh ? ago(state.last_refresh) : '';
+  $('btnRefresh').title = t('refresh') + (state.next_refresh ? ' · ' + t('next', {t: clock(state.next_refresh)}) : '') + ' · v' + state.version;
+  syncLine();
 
   $('list').innerHTML = state.providers.length ? state.providers.map(provBlock).join('') : `<div class="empty">${esc(t('empty'))}</div>`;
   renderSheet();
   fit();
+}
+
+// Hairline under the title bar: how far we are from the next refresh.
+let syncKey = '';
+function syncLine() {
+  const el = $('syncLine'), from = Date.parse(state.last_refresh), to = Date.parse(state.next_refresh);
+  const ok = !state.refreshing && isFinite(from) && isFinite(to) && to > from;
+  el.classList.toggle('idle', !ok);
+  if (!ok) { syncKey = ''; return; }
+  const key = state.last_refresh + '|' + state.next_refresh;
+  if (key === syncKey) return;
+  syncKey = key;
+  const done = Math.max(0, Math.min(1, (Date.now() - from) / (to - from)));
+  el.style.transition = 'none';
+  el.style.transform = `scaleX(${done})`;
+  void el.offsetWidth;
+  el.style.transition = `transform ${Math.max(0, to - Date.now())}ms linear`;
+  el.style.transform = 'scaleX(1)';
 }
 
 // The window takes the height of what is shown.
@@ -1448,6 +1616,20 @@ $('btnRefresh').onclick = () => { call('lwRefresh').catch(() => {}); if (state &
 $('btnPin').onclick = () => set('topmost', !state.settings.topmost);
 $('btnCompact').onclick = () => { document.body.classList.remove('settings'); set('compact', !state.settings.compact); };
 $('btnSettings').onclick = () => { document.body.classList.toggle('settings'); render(); };
+$('btnMin').onclick = () => call('lwMinimize').catch(() => {});
+$('btnClose').onclick = () => call('lwQuit').catch(() => {});
+// Moving and resizing: the page has no system frame, so empty parts of the
+// title bar (and, in the mini view, the rows) move the window, and the side
+// edges change its width.
+document.addEventListener('mousedown', e => {
+  if (e.button !== 0 || !has('lwDrag')) return;
+  const edge = e.target.closest('.edge');
+  if (edge) { e.preventDefault(); call('lwResize', edge.dataset.edge).catch(() => {}); return; }
+  const compact = document.body.classList.contains('compact');
+  const inBar = e.target.closest('header') && !e.target.closest('button, input, select, a');
+  const inMiniRow = compact && e.target.closest('.prov');
+  if (inBar || inMiniRow) { e.preventDefault(); call('lwDrag').catch(() => {}); }
+});
 $('srcOpts').addEventListener('change', e => { const id = e.target.dataset.provider; if (id) set('provider:' + id, e.target.checked); });
 $('interval').onchange = e => set('interval_sec', Number(e.target.value));
 $('lang').onchange = e => set('lang', e.target.value);
@@ -1469,6 +1651,9 @@ document.addEventListener('keydown', e => {
   else if (k === 'm') $('btnCompact').onclick();
 });
 setInterval(render, 20000); // countdowns and "N min ago"
+// A narrower window wraps text, so the height has to follow the width.
+let fitTimer;
+window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 60); });
 
 if (has('lwState')) {
   call('lwState').then(update);

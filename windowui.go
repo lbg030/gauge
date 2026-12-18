@@ -103,6 +103,14 @@ func (u *windowUI) bind() {
 		}
 	})
 	u.w.Bind("lwQuit", func() { u.savePosition(); u.w.Terminate() })
+	// The page draws the title bar; these hand the mouse to Windows.
+	u.w.Bind("lwDrag", func() { startMove(u.hwnd) })
+	u.w.Bind("lwResize", func(edge string) {
+		if !u.settings.Get().Compact { // the mini view has a fixed width
+			startResize(u.hwnd, edge)
+		}
+	})
+	u.w.Bind("lwMinimize", func() { minimizeWindow(u.hwnd) })
 }
 
 // set changes one setting from the window. Unknown keys are refused.

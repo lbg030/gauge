@@ -66,6 +66,7 @@ func main() {
 	defer w.Destroy()
 	hwnd := uintptr(w.Window())
 	setWindowIcons(hwnd)
+	frameless(hwnd)
 	ui := newWindowUI(w, hwnd, app, settings)
 	ui.restore(s)
 
